@@ -87,8 +87,8 @@ func Load() (*Config, error) {
 			CORSOrigins:     getEnvSlice("CORS_ORIGINS", []string{"*"}),
 		},
 		AI: AIConfig{
-			Provider:      getEnv("AI_PROVIDER", "claude"),
-			Model:         getEnv("AI_MODEL", "claude-sonnet-4-20250514"),
+			Provider:      getEnv("AI_PROVIDER", "local"),
+			Model:         getEnv("AI_MODEL", "qwen2.5-coder:7b"),
 			APIKey:        getEnv("AI_API_KEY", ""),
 			MaxTokens:     getEnvInt("AI_MAX_TOKENS", 4096),
 			Temperature:   getEnvFloat("AI_TEMPERATURE", 0.3),
@@ -121,13 +121,19 @@ func Load() (*Config, error) {
 	}
 
 	// Validate required configuration
-	if cfg.AI.APIKey == "" {
-		// Check provider-specific env vars
-		switch cfg.AI.Provider {
-		case "claude":
-			cfg.AI.APIKey = getEnv("ANTHROPIC_API_KEY", "")
-		case "openai":
-			cfg.AI.APIKey = getEnv("OPENAI_API_KEY", "")
+	// Only require API key for cloud providers (not local)
+	if cfg.AI.Provider == "claude" || cfg.AI.Provider == "anthropic" || cfg.AI.Provider == "openai" {
+		if cfg.AI.APIKey == "" {
+			// Check provider-specific env vars
+			switch cfg.AI.Provider {
+			case "claude", "anthropic":
+				cfg.AI.APIKey = getEnv("ANTHROPIC_API_KEY", "")
+			case "openai":
+				cfg.AI.APIKey = getEnv("OPENAI_API_KEY", "")
+			}
+			if cfg.AI.APIKey == "" {
+				return nil, fmt.Errorf("API key required for provider %s. Set %s environment variable or use AI_PROVIDER=local for Ollama", cfg.AI.Provider, getAPIKeyEnvName(cfg.AI.Provider))
+			}
 		}
 	}
 
@@ -207,4 +213,15 @@ func getEnvSlice(key string, defaultValue []string) []string {
 		return strings.Split(value, ",")
 	}
 	return defaultValue
+}
+
+func getAPIKeyEnvName(provider string) string {
+	switch provider {
+	case "claude", "anthropic":
+		return "ANTHROPIC_API_KEY"
+	case "openai":
+		return "OPENAI_API_KEY"
+	default:
+		return "AI_API_KEY"
+	}
 }

@@ -36,9 +36,35 @@ A high-performance Go backend for the Git Smart Commit CLI tool. This service an
 
 - Go 1.21 or later
 - Git
-- An API key for Claude (Anthropic) or OpenAI
+- **[Ollama](https://ollama.com)** (recommended for local AI - no API key needed)
+  
+  OR
+  
+- An API key for [Claude (Anthropic)](https://console.anthropic.com/) or [OpenAI](https://platform.openai.com/) (optional)
 
 ### Installation
+
+#### Option 1: Local AI (Recommended - Zero Configuration)
+
+```bash
+# 1. Install Ollama
+curl -fsSL https://ollama.com/install.sh | sh
+# Or on macOS: brew install ollama
+# Or on Windows: Download from https://ollama.com/download
+
+# 2. Pull the model
+ollama pull qwen2.5-coder:7b
+
+# 3. Clone and run
+git clone https://github.com/git-smart-commit/backend.git
+cd backend
+go mod download
+make run
+```
+
+✅ **That's it!** No API keys, no cloud calls, 100% private.
+
+#### Option 2: Cloud AI (Higher Quality, Requires API Key)
 
 ```bash
 # Clone the repository
@@ -47,6 +73,8 @@ cd backend
 
 # Install dependencies
 go mod download
+
+# Configure your API key (see Configuration section below)
 
 # Build
 make build
@@ -57,22 +85,38 @@ make build-all
 
 ### Configuration
 
-Copy the example environment file and configure your settings:
+The server works out-of-the-box with local AI. To customize or use cloud providers:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` with your settings:
+Edit `.env` based on your preferred mode:
+
+#### 🥇 Mode 1: Local AI (Default)
 
 ```env
-# Required: Set your AI provider and API key
+# Zero configuration needed - just install Ollama
+AI_PROVIDER=local
+AI_MODEL=qwen2.5-coder:7b
+LOCAL_AI_URL=http://localhost:11434
+```
+
+#### 🥈 Mode 2: Bring Your Own API Key
+
+```env
+# For Claude
 AI_PROVIDER=claude
+AI_MODEL=claude-sonnet-4-20250514
 ANTHROPIC_API_KEY=your-api-key-here
 
-# Server configuration
-SERVER_PORT=8080
+# Or for OpenAI
+AI_PROVIDER=openai
+AI_MODEL=gpt-4
+OPENAI_API_KEY=your-api-key-here
 ```
+
+**Important:** When using your own API key, requests go **directly from this server to the AI provider**. We never proxy or see your key.
 
 ### Running
 
@@ -230,13 +274,35 @@ make build-all
 |----------|---------|-------------|
 | `SERVER_HOST` | `0.0.0.0` | Server host |
 | `SERVER_PORT` | `8080` | Server port |
-| `AI_PROVIDER` | `claude` | AI provider (claude, openai, local) |
-| `AI_MODEL` | `claude-sonnet-4-20250514` | AI model to use |
-| `ANTHROPIC_API_KEY` | - | Anthropic API key |
-| `OPENAI_API_KEY` | - | OpenAI API key |
+| `AI_PROVIDER` | `local` | AI provider: `local` (Ollama), `claude`, `openai` |
+| `AI_MODEL` | `qwen2.5-coder:7b` | Model name (depends on provider) |
+| `LOCAL_AI_URL` | `http://localhost:11434` | Ollama API URL (local mode only) |
+| `ANTHROPIC_API_KEY` | - | Anthropic API key (required for `claude` provider) |
+| `OPENAI_API_KEY` | - | OpenAI API key (required for `openai` provider) |
 | `CACHE_ENABLED` | `true` | Enable response caching |
 | `CACHE_TTL` | `1h` | Cache time-to-live |
 | `LOG_LEVEL` | `info` | Log level (debug, info, warn, error) |
+
+## Privacy & Trust
+
+### Local Mode (Default)
+- ✅ **100% private** - All processing happens on your machine
+- ✅ **No network calls** - Code never leaves your computer
+- ✅ **Zero cost** - No API fees
+- ✅ **Offline capable** - Works without internet
+
+### BYOK Mode (Bring Your Own Key)
+- ✅ **Direct communication** - Requests go from this server → AI provider
+- ✅ **We never see your key** - Stored locally in your environment
+- ✅ **You control costs** - Your API account, your budget
+- ⚠️ **Code sent to AI provider** - Understand their terms of service
+
+### What Data Gets Processed?
+
+When analyzing commits, we send:
+- ✅ Git diffs (code changes only)
+- ✅ File paths
+- ❌ **Never:** Full repo, commit history, `.git` folder, untracked files
 
 ## Docker
 
